@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>European Old Town - 3D Viewer</title>
+<meta name="description" content="ヨーロッパ風旧市街のポリゴン3Dモデル" />
+
+<!-- model-viewer (Google公式の3D/ARビューワー) -->
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+      "Yu Gothic UI", sans-serif;
+    background: linear-gradient(160deg, #1a1d2e 0%, #2d2438 50%, #4a2c3a 100%);
+    color: #e8e3d8;
+    overflow: hidden;
+  }
+
+  .app {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh; /* モバイルのアドレスバー対応 */
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    padding: 14px 20px 10px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.4), transparent);
+    z-index: 10;
+  }
+
+  h1 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #f4ead8;
+    margin-bottom: 2px;
+  }
+
+  .subtitle {
+    font-size: 0.78rem;
+    color: #a8a094;
+    letter-spacing: 0.05em;
+  }
+
+  .viewer-container {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+
+  model-viewer {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    --poster-color: transparent;
+  }
+
+  /* ローディング表示 */
+  .loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(232, 227, 216, 0.2);
+    border-top-color: #e8a87c;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+    margin: 0 auto 12px;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .loading-text {
+    font-size: 0.85rem;
+    color: #a8a094;
+  }
+
+  /* コントロールバー */
+  .controls {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    padding: 6px;
+    background: rgba(20, 18, 28, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    z-index: 10;
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .ctrl-btn {
+    background: transparent;
+    border: none;
+    color: #e8e3d8;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+
+  .ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .ctrl-btn.active {
+    background: #e8a87c;
+    color: #1a1d2e;
+  }
+
+  .ctrl-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* 情報パネル */
+  .info-toggle {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: rgba(20, 18, 28, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e8e3d8;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    z-index: 11;
+    transition: background 0.15s;
+  }
+
+  .info-toggle:hover {
+    background: rgba(232, 168, 124, 0.3);
+  }
+
+  .info-panel {
+    position: absolute;
+    top: 60px;
+    right: 14px;
+    width: 280px;
+    max-width: calc(100vw - 28px);
+    background: rgba(20, 18, 28, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 16px 18px;
+    z-index: 10;
+    transform: translateY(-8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+
+  .info-panel.open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .info-panel h2 {
+    font-size: 0.9rem;
+    color: #f4ead8;
+    margin-bottom: 8px;
+  }
+
+  .info-panel p {
+    font-size: 0.8rem;
+    line-height: 1.6;
+    color: #b8b0a0;
+    margin-bottom: 8px;
+  }
+
+  .info-panel ul {
+    list-style: none;
+    font-size: 0.78rem;
+    color: #b8b0a0;
+  }
+
+  .info-panel li {
+    padding: 3px 0;
+    padding-left: 14px;
+    position: relative;
+  }
+
+  .info-panel li::before {
+    content: "·";
+    position: absolute;
+    left: 4px;
+    color: #e8a87c;
+  }
+
+  /* ARボタンのカスタマイズ */
+  .ar-button {
+    background: #e8a87c;
+    color: #1a1d2e;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* スマホ向け調整 */
+  @media (max-width: 480px) {
+    header { padding: 10px 14px 8px; }
+    h1 { font-size: 1rem; }
+    .subtitle { font-size: 0.72rem; }
+    .ctrl-btn { padding: 8px 12px; font-size: 0.76rem; }
+    .controls { bottom: 12px; gap: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>European Old Town</h1>
+    <div class="subtitle">ヨーロッパ風旧市街 · ポリゴンジオラマ</div>
+  </header>
+
+  <div class="viewer-container">
+    <model-viewer
+      id="viewer"
+      src="european_oldtown.glb"
+      alt="ヨーロッパ風旧市街の3Dモデル"
+      camera-controls
+      touch-action="pan-y"
+      auto-rotate
+      auto-rotate-delay="0"
+      rotation-per-second="20deg"
+      shadow-intensity="1"
+      shadow-softness="0.6"
+      exposure="1.1"
+      camera-orbit="45deg 65deg 35m"
+      min-camera-orbit="auto auto 8m"
+      max-camera-orbit="auto auto 80m"
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      ar-scale="auto"
+      interaction-prompt="none"
+    >
+      <div class="loading" slot="poster">
+        <div class="spinner"></div>
+        <div class="loading-text">街並みを読み込んでいます…</div>
+      </div>
+
+      <button slot="ar-button" class="ar-button">
+        ARで実物大表示
+      </button>
+    </model-viewer>
+
+    <button class="info-toggle" id="infoToggle" aria-label="情報">i</button>
+    <div class="info-panel" id="infoPanel">
+      <h2>このモデルについて</h2>
+      <p>Blenderで構築したローポリ3Dシーン。教会、噴水、43棟のハーフティンバー風住宅、街灯、樹木で構成。</p>
+      <h2 style="margin-top:10px;">操作方法</h2>
+      <ul>
+        <li>ドラッグ/スワイプ: 回転</li>
+        <li>ピンチ/ホイール: 拡大縮小</li>
+        <li>右ドラッグ/2本指: 平行移動</li>
+        <li>スマホでは「ARで実物大表示」も可能</li>
+      </ul>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl-btn active" id="rotateBtn">自動回転 ON</button>
+      <button class="ctrl-btn" id="resetBtn">視点リセット</button>
+      <button class="ctrl-btn" id="topBtn">真上から</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const viewer = document.getElementById('viewer');
+  const rotateBtn = document.getElementById('rotateBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const topBtn = document.getElementById('topBtn');
+  const infoToggle = document.getElementById('infoToggle');
+  const infoPanel = document.getElementById('infoPanel');
+
+  // 自動回転トグル
+  rotateBtn.addEventListener('click', () => {
+    const isOn = viewer.hasAttribute('auto-rotate');
+    if (isOn) {
+      viewer.removeAttribute('auto-rotate');
+      rotateBtn.textContent = '自動回転 OFF';
+      rotateBtn.classList.remove('active');
+    } else {
+      viewer.setAttribute('auto-rotate', '');
+      rotateBtn.textContent = '自動回転 ON';
+      rotateBtn.classList.add('active');
+    }
+  });
+
+  // 視点リセット
+  resetBtn.addEventListener('click', () => {
+    viewer.cameraOrbit = '45deg 65deg 35m';
+    viewer.cameraTarget = 'auto auto auto';
+  });
+
+  // 真上から
+  topBtn.addEventListener('click', () => {
+    viewer.cameraOrbit = '0deg 0deg 40m';
+  });
+
+  // 情報パネル
+  infoToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    infoPanel.classList.toggle('open');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!infoPanel.contains(e.target) && e.target !== infoToggle) {
+      infoPanel.classList.remove('open');
+    }
+  });
+</script>
+
+</body>
+</html>
